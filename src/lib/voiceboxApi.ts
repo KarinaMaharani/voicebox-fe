@@ -31,6 +31,11 @@ export type VoiceBoxStatus = {
     ready: boolean;
     message: string;
   };
+  visual_backend?: {
+    backend?: string;
+    ready: boolean;
+    message: string;
+  };
 };
 
 export type VoiceBoxGenerateResponse = {
@@ -47,14 +52,16 @@ export type VoiceBoxSpeakResponse = {
   message: string;
 };
 
+// ---------------------------------------------------------------------------
+// API base resolution
+// ---------------------------------------------------------------------------
+
 const DEFAULT_API_BASE = "http://127.0.0.1:8765";
 
 function resolveVoiceBoxApiBase() {
   const configured = (import.meta.env.VITE_VOICEBOX_API_URL as string | undefined)?.replace(/\/$/, "");
   if (configured) return configured;
-
   if (typeof window === "undefined") return DEFAULT_API_BASE;
-
   const { hostname } = window.location;
   if (hostname === "localhost" || hostname === "127.0.0.1") return DEFAULT_API_BASE;
   return `http://${hostname}:8765`;
@@ -109,6 +116,10 @@ export function resultToPrediction(result: VoiceBoxGenerateResponse): VoiceBoxPr
   };
 }
 
+// ---------------------------------------------------------------------------
+// Local-mode API (raw_web_app.py — original single-server endpoints)
+// ---------------------------------------------------------------------------
+
 export const voiceboxApi = {
   videoUrl: `${voiceboxApiBase}/video.mjpg`,
 
@@ -145,3 +156,4 @@ export const voiceboxApi = {
     });
   },
 };
+

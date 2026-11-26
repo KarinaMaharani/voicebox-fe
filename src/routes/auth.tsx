@@ -18,6 +18,56 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+/** Turn a Supabase auth failure into something the user can act on.
+ *
+ * `supabase-js` surfaces a dead or unreachable project as a bare
+ * "Failed to fetch" / "NetworkError", which reads to the user as "my password
+ * is wrong" — so they retype it forever. The two cases need different
+ * instructions, so separate them here.
+ */
+function describeAuthError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  const lower = raw.toLowerCase();
+
+  const looksLikeNetwork =
+    lower.includes("failed to fetch") ||
+    lower.includes("networkerror") ||
+    lower.includes("load failed") ||
+    lower.includes("err_name_not_resolved") ||
+    lower.includes("enotfound") ||
+    lower.includes("fetch failed");
+
+  if (looksLikeNetwork) {
+    const host = (() => {
+      try {
+        const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+        return url ? new URL(url).host : "your Supabase project";
+      } catch {
+        return "your Supabase project";
+      }
+    })();
+    return (
+      `Cannot reach ${host}. The project may be paused or deleted, or you are ` +
+      `offline. Check VITE_SUPABASE_URL in voicebox/.env.local — or press ` +
+      `"Continue as guest", which needs no account.`
+    );
+  }
+
+  if (lower.includes("invalid login credentials")) {
+    return "That email and password do not match an account. Try signing up instead.";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "Check your inbox and confirm your email address, then sign in again.";
+  }
+  if (lower.includes("not configured")) {
+    return (
+      "Sign-in is not configured for this build. Add your Supabase keys to " +
+      "voicebox/.env.local, or continue as guest."
+    );
+  }
+  return raw || "Something went wrong";
+}
+
 function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -55,7 +105,7 @@ function AuthPage() {
         navigate({ to: "/", replace: true });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
+      toast.error(describeAuthError(err));
     } finally {
       setBusy(false);
     }

@@ -19,28 +19,9 @@ export type SentencePrediction = {
 export const MOCK_SENTENCES: SentencePrediction[] = [
   {
     tokens: [
-      { word: "I",      alternatives: ["I'd", "I'll", "I've"] },
-      { word: "need",   alternatives: ["want", "knead", "kneed"] },
-      { word: null,     alternatives: ["some", "more", "a", "the"] },
-      { word: "water",  alternatives: ["waiter", "winter", "wider"] },
-      { word: "please", alternatives: ["peace", "pleas", "police"] },
-    ],
-  },
-  {
-    tokens: [
-      { word: "Can",    alternatives: ["Could", "Cans", "Kan"] },
-      { word: "you",    alternatives: ["yo", "ya", "u"] },
-      { word: "help",   alternatives: ["hold", "held", "hope"] },
-      { word: "me",     alternatives: ["my", "mean", "may"] },
-      { word: null,     alternatives: ["please", "now", "today"] },
-    ],
-  },
-  {
-    tokens: [
-      { word: "Thanks", alternatives: ["Thank", "Tanks", "Thinks"] },
-      { word: "for",   alternatives: ["four", "fore", "far"] },
-      { word: "your",  alternatives: ["you", "you're", "yore"] },
-      { word: null,    alternatives: ["help", "time", "patience"] },
+      { word: "Hello",   alternatives: ["Hey", "Hi", "Helo"] },
+      { word: "good",    alternatives: ["great", "fine", "nice"] },
+      { word: "morning", alternatives: ["afternoon", "evening", "day"] },
     ],
   },
 ];

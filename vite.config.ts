@@ -12,4 +12,13 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    ssr: {
+      // Bundle ALL npm packages into the SSR output so the dist/ is self-contained.
+      // Without this, Vite leaves packages like h3-v2, @tanstack/router-core, react, etc.
+      // as bare module imports that Node.js can't resolve in the packaged Electron app
+      // (there's no node_modules at resources/frontend/).
+      noExternal: true,
+    },
+  },
 });

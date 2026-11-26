@@ -20,7 +20,7 @@ import { ConsentModal } from "@/components/ConsentModal";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useVoiceBoxBackend, type VoiceBoxPhase } from "@/hooks/use-voicebox-backend";
 import { getSentenceAt, type SentenceToken } from "@/lib/mockPredictions";
-import { speak as browserSpeak } from "@/lib/tts";
+import { voiceboxApi } from "@/lib/voiceboxApi";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Progress } from "@/components/ui/progress";
@@ -324,19 +324,18 @@ function SpeakPage() {
     setPhase("predicting");
     setShowCard(false);
     setEditingIdx(null);
-    try {
-      const prediction = await backend.generatePrediction();
-      if (prediction?.tokens.length) return;
-      throw new Error("No backend prediction returned");
-    } catch {
-      const next = getSentenceAt(sentenceIdx);
-      window.setTimeout(() => {
-        const normalized = normalizeTokens(next.tokens);
-        const enriched = enrichTokensWithHistory(normalized, phraseHistory);
-        setTokens(enriched);
-        setShowCard(true);
-      }, 700);
-    }
+
+    const prediction = await backend.generatePrediction();
+
+    if (prediction?.tokens.length) return;
+
+    const next = getSentenceAt(sentenceIdx);
+    window.setTimeout(() => {
+      const normalized = normalizeTokens(next.tokens);
+      const enriched = enrichTokensWithHistory(normalized, phraseHistory);
+      setTokens(enriched);
+      setShowCard(true);
+    }, 700);
   }
 
   async function triggerSpeech(text: string, options: { resetAfterSpeech?: boolean } = {}) {
@@ -344,15 +343,10 @@ function SpeakPage() {
     setIsSpeaking(true);
     setSpokenText(text);
 
-    const wordsCount = text.split(/\s+/).length;
-    const fallbackTime = Math.max(1500, wordsCount * 450);
-    let timer: number | undefined;
     let finished = false;
-
     const finishSpeaking = () => {
       if (finished) return;
       finished = true;
-      if (timer) window.clearTimeout(timer);
       setIsSpeaking(false);
       setSpokenText("");
       if (resetAfterSpeech) {
@@ -361,28 +355,23 @@ function SpeakPage() {
       }
     };
 
-    timer = window.setTimeout(() => {
-      finishSpeaking();
-    }, fallbackTime);
-
-    const browserStarted = browserSpeak(text, () => {
-      finishSpeaking();
-    }, () => {
-      finishSpeaking();
-    });
-
-    if (!browserStarted) {
-      toast("Text to speech could not start in this browser.");
-      finishSpeaking();
-    }
+    // Safety timeout — unblocks the UI if the backend hangs
+    const wordCount = text.split(/\s+/).length;
+    const timeoutMs = Math.max(8000, wordCount * 800);
+    const timer = window.setTimeout(finishSpeaking, timeoutMs);
 
     pushRecent(text);
     if (user) {
       supabase
         .from("phrases")
         .insert({ user_id: user.id, text, last_used_at: new Date().toISOString() })
-        .then(() => { });
+        .then(() => {});
     }
+
+    // Backend TTS (pyttsx3) — HTTP response resolves only after speech finishes
+    voiceboxApi.speak(text)
+      .then(() => { window.clearTimeout(timer); finishSpeaking(); })
+      .catch(() => { window.clearTimeout(timer); finishSpeaking(); });
   }
 
   async function handleSpeakSentence() {
@@ -478,11 +467,21 @@ function SpeakPage() {
             <div className="relative aspect-square w-full">
               <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-3xl bg-surface ring-1 ring-border">
                 {isCameraLive && (phase === "ready" || phase === "tracking") ? (
-                  <img
-                    src={backend.cameraUrl}
-                    alt="Live camera stream"
-                    className="h-full w-full object-cover"
-                  />
+                  backend.videoRef ? (
+                    <video
+                      ref={backend.videoRef}
+                      autoPlay
+                      muted
+                      playsInline
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={backend.cameraUrl ?? undefined}
+                      alt="Live camera stream"
+                      className="h-full w-full object-cover"
+                    />
+                  )
                 ) : isSpeaking && !isCurrentlyPredicting ? (
                   /* Speaking state visualizer */
                   <div className="flex flex-col items-center justify-center h-full w-full p-8 text-center bg-card relative overflow-hidden animate-in fade-in duration-300">
